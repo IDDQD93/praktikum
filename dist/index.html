@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f7">
+  <meta name="description" content="Учебный курс по основам машинного обучения с демонстрационным ИИ-наставником.">
+  <title>Практикум · Основы машинного обучения</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip">К содержанию</a>
+  <header class="top">
+    <div class="brand-area">
+      <button id="menu-toggle" class="icon-button menu-toggle" type="button" aria-label="Меню курса" aria-expanded="false" aria-controls="sidebar"></button>
+      <a href="#lesson/intro" class="brand"><span class="brand-icon" aria-hidden="true"></span>Практикум<span class="brand-period">.</span></a>
+    </div>
+    <div class="top-main">
+      <div id="crumb" class="breadcrumbs" aria-label="Текущая страница"></div>
+      <span class="demo"><span></span>Демо-курс</span>
+    </div>
+  </header>
+  <div class="shell">
+    <aside id="sidebar" class="sidebar">
+      <div class="course-label">УЧЕБНЫЙ КУРС</div>
+      <div class="course-title">Основы машинного<br>обучения</div>
+      <nav id="course-nav" aria-label="Разделы курса"></nav>
+      <div class="mentor-nav"><a id="mentor-link" href="#mentor"></a></div>
+    </aside>
+    <button id="menu-backdrop" type="button" class="menu-backdrop" aria-label="Закрыть меню" hidden></button>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <div id="widget"></div>
+</body>
+</html>
