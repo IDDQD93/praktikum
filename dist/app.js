@@ -1,4 +1,5 @@
-import {askMentor, lessons, modules, suggestions} from './course.js';
+import {lab, askMentor, lessons, modules, suggestions} from './course.js';
+import {mentorEndpoint} from './mentor-config.js';
 
 const icons = {
   book: '<path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v16H5.5A2.5 2.5 0 0 0 3 21zM21 5.5A2.5 2.5 0 0 0 18.5 3H13v16h5.5A2.5 2.5 0 0 1 21 21z"/>',
@@ -31,6 +32,15 @@ let visitedRoute = false;
 let syncMentorView;
 let syncWidgetView;
 const dialogs = new Map();
+let mode = 'memory';
+if (lab) {
+  const nav = document.querySelector('#course-nav');
+  nav.before(document.querySelector('.mentor-nav'));
+  document.title = 'Практикум · Языковые модели';
+  document.querySelector('.course-title').textContent = 'Языковые модели';
+  document.querySelector('.demo').lastChild.textContent = 'Лабораторная 8';
+  document.querySelector('.brand').href = '#lesson/lecture-1';
+}
 
 document.querySelector('.brand-icon').innerHTML = icon('book', 18);
 menuToggle.innerHTML = icon('menu');
@@ -92,7 +102,7 @@ function navigate() {
 
     const activeHash = route.type === 'mentor' ? '#mentor' : `#lesson/${route.lesson.id}`;
     const crumb = document.querySelector('#crumb');
-    crumb.innerHTML = `<a href="#lesson/intro">Курс</a>${icon('chev', 14)}<span>${route.type === 'mentor' ? 'ИИ-наставник' : route.lesson.module}</span>`;
+    crumb.innerHTML = `<a href="#lesson/${lessons[0].id}">Курс</a>${icon('chev', 14)}<span>${route.type === 'mentor' ? 'ИИ-наставник' : route.lesson.module}</span>`;
 
     for (const link of sidebar.querySelectorAll('a')) {
       if (link.hash === activeHash) link.setAttribute('aria-current', 'page');
@@ -102,19 +112,21 @@ function navigate() {
     if (route.type === 'mentor') renderMentor();
     else {
       renderLesson(route.lesson);
-      renderWidget();
+      if (!lab) renderWidget();
     }
     if (visitedRoute) main.focus({preventScroll: true});
     visitedRoute = true;
   }
 
+  main.querySelector('.selected-passage')?.classList.remove('selected-passage');
   if (route.sectionId) {
     if (chatOpen) {
       chatOpen = false;
-      renderWidget();
+      if (!lab) renderWidget();
     }
     const section = document.getElementById(route.sectionId);
     if (section?.classList.contains('lesson-section')) {
+      if (lab) section.classList.add('selected-passage');
       section.scrollIntoView();
       section.focus({preventScroll: true});
     }
@@ -155,7 +167,7 @@ function renderLesson(lesson) {
               <h2>${section.title}</h2>
               ${section.text.map(paragraph => `<p>${paragraph}</p>`).join('')}
             </section>`).join('')}
-          <div class="callout"><span>${icon('check', 17)}</span><div><strong>Что запомнить</strong><p>${lesson.note}</p></div></div>
+          <div class="callout"><span>${icon('check', 17)}</span><div><strong>${lab ? 'Поиск по курсу' : 'Что запомнить'}</strong><p>${lesson.note}</p></div></div>
           <nav class="lesson-pager" aria-label="Переход между уроками">
             ${previous ? `<a href="#lesson/${previous.id}"><small>Предыдущий урок</small>${previous.title}</a>` : ''}
             ${next ? `<a class="next-lesson" href="#lesson/${next.id}"><small>Следующий урок</small>${next.title}</a>` : ''}
@@ -244,8 +256,24 @@ function renderMentor() {
         <span class="mentor-emblem">${icon('spark', 26)}</span>
         <div><h1>ИИ-наставник</h1><p>Вопросы по материалам курса</p></div>
       </header>
-      <section id="full-chat" class="chat-surface standalone" aria-label="Диалог с ИИ-наставником"></section>
+      ${lab ? `<div class="lab-controls">
+        <label>Режим <select id="lab-mode">
+          <option value="base">Базовый</option><option value="cache">Кэш</option>
+          <option value="memory">Память</option><option value="both">Память и кэш</option>
+        </select></label>
+        <button type="button" id="reset-chat">Новый диалог</button>
+      </div>` : ''}
+      <section id="full-chat"  class="chat-surface standalone" aria-label="Диалог с ИИ-наставником"></section>
     </div>`;
+  if (lab) {
+    const select = main.querySelector('#lab-mode');
+    select.value = mode;
+    select.onchange = main.querySelector('#reset-chat').onclick = () => {
+      mode = select.value;
+      dialogs.delete('mentor');
+      renderMentor();
+    };
+  }
   syncMentorView = mountChat(document.querySelector('#full-chat'), getDialog('mentor'));
 }
 
@@ -293,10 +321,10 @@ function mountChat(surface, dialog, lesson) {
     <div class="messages" role="log" aria-label="Сообщения" aria-live="polite" aria-relevant="additions text" tabindex="0"></div>
     <form class="composer">
       <div class="input-row">
-        <textarea rows="1" maxlength="2000" aria-label="Вопрос наставнику" placeholder="Напишите вопрос…"></textarea>
+        <textarea rows="1" maxlength="${lab ? 1000 : 2000}" aria-label="Вопрос наставнику" placeholder="Напишите вопрос…"></textarea>
         <button class="send" type="submit" aria-label="Отправить вопрос">${icon('send', 19)}</button>
       </div>
-      <div class="composer-meta">${lesson ? `<span title="${lesson.title}">Тема: ${lesson.title}</span>` : '<span>Демо-ответы по материалам курса</span>'}</div>
+      <div class="composer-meta">${lab ? '<span>Поиск по 6 фрагментам лекций 6 и 7</span>' : mentorEndpoint ? '<span>Поиск по загруженным PDF</span>' : lesson ? `<span title="${lesson.title}">Тема: ${lesson.title}</span>` : '<span>Демо-ответы по материалам курса</span>'}</div>
     </form>`);
 
   const messages = surface.querySelector('.messages');
@@ -337,7 +365,13 @@ function mountChat(surface, dialog, lesson) {
     if (!dialog.messages.length) {
       const welcome = document.createElement('div');
       welcome.className = 'welcome';
-      welcome.innerHTML = lesson
+      welcome.innerHTML = lab
+        ? `<h2>Что разберём?</h2><p>После вопроса о весах попробуйте уточнить «А для 7B?»</p>
+        <div class="suggestions"><button class="suggestion">Сколько ГБ занимают веса модели 8B в формате Q4?</button>
+        <button class="suggestion">Какой размер чанка обычно используют при индексации RAG?</button></div>`
+        : mentorEndpoint
+        ? '<p>Задайте вопрос по загруженным PDF.</p>'
+        : lesson
         ? `<p>Привет! Что пояснить по этому уроку?</p><button type="button" class="suggestion">Объясни главную идею урока</button>`
         : `<span class="welcome-icon">${icon('spark', 27)}</span><h2>Что разберём?</h2><p>Выберите вопрос или напишите свой.</p><div class="suggestions">${suggestions.map(question => `<button type="button" class="suggestion">${question}</button>`).join('')}</div>`;
       for (const button of welcome.querySelectorAll('button')) {
@@ -380,15 +414,29 @@ function renderMessage(item, dialog, sectionId) {
   const text = document.createElement('p');
   text.textContent = item.text;
   body.append(text);
+  if (item.stats) {
+    const {ms, hit, similarity, query, matched} = item.stats;
+    const info = document.createElement('small');
+    info.textContent = [ms + ' мс', hit ? 'Из кэша · ' + matched : 'Без кэша',
+      similarity != null && 'Сходство ' + similarity,
+      query !== item.question && 'Запрос для поиска — ' + query].filter(Boolean).join(' · ');
+    body.append(info);
+  }
 
-  if (item.source) {
-    const {source} = item;
+  for (const source of item.sources ?? (item.source ? [item.source] : [])) {
     const details = document.createElement('details');
     details.className = 'source';
     details.innerHTML = `<summary>${icon('file', 15)} Источник</summary><div><strong></strong><blockquote></blockquote><a>Открыть фрагмент урока</a></div>`;
-    details.querySelector('strong').textContent = `${source.lesson} · ${source.section}`;
+    details.querySelector('strong').textContent = source.document
+      ? [`[${source.number}] ${source.document}`, source.section, source.pages].filter(Boolean).join(' · ')
+      : `${source.lesson} · ${source.section}`;
     details.querySelector('blockquote').textContent = source.excerpt;
     const link = details.querySelector('a');
+    if (source.document) {
+      link.remove();
+      body.append(details);
+      continue;
+    }
     link.href = `#lesson/${source.lessonId}/${source.sectionId}`;
     link.addEventListener('click', event => {
       if (location.hash === link.hash) {
@@ -415,6 +463,8 @@ function renderMessage(item, dialog, sectionId) {
 async function sendQuestion(dialog, question, sectionId, failedMessage) {
   if (dialog.pending) return;
   const previousAnswer = dialog.messages.findLast(message => message.source)?.source;
+  const history = dialog.messages.filter(message => message.role === 'assistant')
+    .slice(lab ? -3 : -2).map(message => message.question);
   if (failedMessage) dialog.messages.splice(dialog.messages.indexOf(failedMessage), 1);
   else dialog.messages.push({role: 'user', text: question});
 
@@ -422,8 +472,8 @@ async function sendQuestion(dialog, question, sectionId, failedMessage) {
   syncMentorView?.();
   syncWidgetView?.();
   try {
-    const result = await askMentor({question, sectionId, previousAnswer, retry: Boolean(failedMessage)});
-    dialog.messages.push({role: 'assistant', ...result});
+    const result = await askMentor({question, sectionId, previousAnswer, history, mode: lab ? mode : undefined, retry: Boolean(failedMessage)});
+    dialog.messages.push({role: 'assistant', question, ...result});
   } catch {
     dialog.messages.push({role: 'error', text: 'Не удалось получить ответ. Попробуйте ещё раз.', question});
   } finally {

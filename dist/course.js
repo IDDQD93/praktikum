@@ -1,4 +1,7 @@
-export const modules = [
+import {mentorEndpoint} from './mentor-config.js';
+
+export const lab = mentorEndpoint === '/ask';
+export const modules = lab ? await (await fetch('./materials')).json() : [
   {
     title: 'Введение',
     lessons: [
@@ -97,7 +100,31 @@ export const suggestions = [
   'Как оценить качество модели?'
 ];
 
-export async function askMentor({question, sectionId, previousAnswer, retry}) {
+export async function askMentor({question, sectionId, previousAnswer, history = [], mode, retry}) {
+  if (mentorEndpoint) {
+    const response = await fetch(mentorEndpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question, history, mode})
+    });
+    if (response.status === 401) {
+      return {text: 'Сессия истекла или не была открыта. Запустите наставника из курса Moodle.', sources: []};
+    }
+    if (!response.ok) throw new Error('Mentor API request failed');
+    const result = await response.json();
+    if (lab) return {
+      text: result.answer, stats: result,
+      sources: result.sources.map(([chapter, start, end, excerpt]) => ({
+        lessonId: 'lecture-' + chapter, sectionId: 'line-' + start,
+        lesson: 'Лекция ' + chapter, section: 'строки ' + start + '–' + end, excerpt
+      }))
+    };
+    if (typeof result.text !== 'string' || !Array.isArray(result.sources)) {
+      throw new Error('Invalid mentor API response');
+    }
+    return result;
+  }
+
   await new Promise(resolve => setTimeout(resolve, 650));
 
   const noAnswer = 'В доступных материалах курса я не нашёл информации, достаточной для ответа на этот вопрос.';

@@ -382,3 +382,10 @@ main:focus, .lesson-section:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+.lab-controls {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.lab-controls select,.lab-controls button {font:inherit;color:inherit;background:white;padding:8px 12px;border:1px solid #dcdad6;border-radius:10px;cursor:pointer}
+.lab-controls + .standalone {height:calc(100dvh - var(--header-height) - 205px)}
+.message-body small {display:block;color:var(--muted);margin:8px 0;overflow-wrap:anywhere}
+.lesson-section.selected-passage {border-left:3px solid #627e62;padding-left:16px}
+.mentor-nav:has(+ #course-nav) {margin:14px 0 20px;padding:0;border:0}
